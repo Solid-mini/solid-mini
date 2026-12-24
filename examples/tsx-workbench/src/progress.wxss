@@ -1,0 +1,4 @@
+.progress-shell { background-color: rgb(235, 243, 225); border-radius: 14rpx; padding: 22rpx; margin: 18rpx 0; color: #233e32; }
+text { display: block; }
+.progress-value { font-family: Georgia, serif; font-size: 45rpx; }
+button { font-family: 'Songti SC', serif; font-size: 25rpx; color: #fff; background: #235b3f; }

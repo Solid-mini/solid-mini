@@ -1,0 +1,10 @@
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "rootDir": ".",
+    "jsx": "preserve",
+    "jsxImportSource": "@solid-mini/solid-mini"
+  },
+  "include": ["examples/tsx/src/**/*.tsx", "tests/tsx-types.tsx"]
+}

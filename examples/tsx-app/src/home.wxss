@@ -1,0 +1,11 @@
+.page { padding: 38rpx; background: linear-gradient(155deg, #f6f2e8, #e6eddf); min-height: 100vh; box-sizing: border-box; }
+.eyebrow { display: block; font-size: 20rpx; letter-spacing: 3rpx; }
+.title { display: block; font-size: 48rpx; margin: 24rpx 0; font-weight: bold; }
+.intro { display: block; font-size: 26rpx; line-height: 1.7; margin-bottom: 24rpx; }
+.parent { display: block; font-size: 28rpx; margin-bottom: 12rpx; }
+.slot-heading { display: block; font-weight: bold; font-size: 28rpx; }
+.slot-copy { display: block; font-size: 22rpx; color: #6a7866; margin-top: 16rpx; }
+.controls { display: flex; flex-wrap: wrap; gap: 12rpx; margin-top: 24rpx; }
+.controls button { flex: 1 1 42%; }
+/* This selector must not cross the isolated component boundary. */
+.native-card { background: #ff0000; }

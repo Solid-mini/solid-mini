@@ -1,0 +1,8 @@
+{
+  "appid": "touristappid",
+  "projectname": "solid-mini-tsx-app",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "libVersion": "3.16.2",
+  "setting": { "es6": true }
+}

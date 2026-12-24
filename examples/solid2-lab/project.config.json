@@ -1,0 +1,8 @@
+{
+  "appid": "touristappid",
+  "projectname": "solid-mini-solid2-lab",
+  "compileType": "miniprogram",
+  "miniprogramRoot": "miniprogram/",
+  "libVersion": "3.16.2",
+  "setting": { "es6": true }
+}

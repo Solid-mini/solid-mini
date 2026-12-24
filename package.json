@@ -1,0 +1,97 @@
+{
+  "name": "@solid-mini/solid-mini",
+  "version": "0.1.0",
+  "description": "Solid 2 reactive runtime for WeChat Mini Programs",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Solid-mini/solid-mini.git"
+  },
+  "main": "./dist/index.js",
+  "bin": {
+    "solid-mini": "./compiler/cli.mjs"
+  },
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "prepack": "npm run build",
+    "test": "npm run build && node --conditions=development --test tests/*.test.mjs && node --test tests/*.test.mjs",
+    "build:tsx-example": "npm run build && tsc -p tsconfig.tsx.json && node scripts/build-tsx-example.mjs",
+    "build:tsx-tasks": "npm run build && tsc -p examples/tsx-tasks/tsconfig.json && node scripts/build-tsx-example.mjs tsx-tasks",
+    "check": "npm test && tsc -p tsconfig.types.json && npm run build:tsx-example && npm run build:tsx-tasks && npm run build:tsx-app && npm run build:tsx-workbench && npm run build:solid2-lab",
+    "build:tsx-app": "npm run build && tsc -p examples/tsx-app/tsconfig.json && node compiler/cli.mjs build examples/tsx-app/solid-mini.config.mjs",
+    "dev:tsx-app": "node compiler/cli.mjs watch examples/tsx-app/solid-mini.config.mjs",
+    "benchmark:tsx": "node benchmarks/run-tsx.mjs",
+    "build:tsx-workbench": "npm run build && tsc -p examples/tsx-workbench/tsconfig.json && node compiler/cli.mjs build examples/tsx-workbench/solid-mini.config.mjs",
+    "dev:tsx-workbench": "node compiler/cli.mjs watch examples/tsx-workbench/solid-mini.config.mjs",
+    "build:solid2-lab": "npm run build && tsc -p examples/solid2-lab/tsconfig.json && node compiler/cli.mjs build examples/solid2-lab/solid-mini.config.mjs",
+    "dev:solid2-lab": "node compiler/cli.mjs watch examples/solid2-lab/solid-mini.config.mjs"
+  },
+  "license": "MIT",
+  "type": "module",
+  "dependencies": {
+    "@solidjs/signals": "2.0.5",
+    "rolldown": "1.5.1",
+    "solid-js": "2.0.5",
+    "typescript-compiler": "npm:typescript@6.0.3"
+  },
+  "devDependencies": {
+    "typescript": "7.0.2"
+  },
+  "types": "./dist/index.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/index.d.ts",
+      "import": "./dist/index.js"
+    },
+    "./renderer": {
+      "types": "./dist/renderer.d.ts",
+      "import": "./dist/renderer.js"
+    },
+    "./jsx-runtime": {
+      "types": "./dist/jsx-runtime.d.ts",
+      "import": "./dist/jsx-runtime.js"
+    },
+    "./compiler": {
+      "types": "./compiler/index.d.ts",
+      "import": "./compiler/index.mjs"
+    },
+    "./tailwind": {
+      "types": "./compiler/tailwind.d.ts",
+      "import": "./compiler/tailwind.mjs"
+    }
+  },
+  "files": [
+    "dist",
+    "src",
+    "compiler",
+    "skills",
+    "README.md",
+    "docs"
+  ],
+  "publishConfig": {
+    "registry": "https://npm.pkg.github.com"
+  },
+  "sideEffects": false,
+  "engines": {
+    "node": ">=22.12.0"
+  },
+  "peerDependencies": {
+    "autoprefixer": ">=10",
+    "postcss": ">=8",
+    "tailwindcss": "^3.0.0",
+    "weapp-tailwindcss": ">=3"
+  },
+  "peerDependenciesMeta": {
+    "autoprefixer": {
+      "optional": true
+    },
+    "postcss": {
+      "optional": true
+    },
+    "tailwindcss": {
+      "optional": true
+    },
+    "weapp-tailwindcss": {
+      "optional": true
+    }
+  }
+}

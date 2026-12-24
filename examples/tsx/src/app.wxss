@@ -1,0 +1,16 @@
+page {
+  --paper: #f4f3eb;
+  --ink: #203c35;
+  --muted: #65756b;
+  --accent: #17614f;
+  --line: #d9dfd2;
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "PingFang SC", "Hiragino Sans GB", sans-serif;
+  font-size: 28rpx;
+}
+
+view, button, text { box-sizing: border-box; }
+button { margin: 0; border-radius: 0; }
+button::after { border: none; }
+button[disabled] { opacity: 0.35; }

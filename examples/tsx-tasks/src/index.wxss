@@ -1,0 +1,21 @@
+.page { min-height: 100vh; padding: 32rpx 36rpx 48rpx; padding-bottom: calc(48rpx + env(safe-area-inset-bottom)); background-image: radial-gradient(ellipse at 100% 20%, #e5ebda, transparent 65%); }
+.masthead, .composer, .toolbar, .task { display: flex; align-items: center; }
+.masthead { justify-content: space-between; padding-bottom: 26rpx; border-bottom: 1rpx solid var(--line); }
+.wordmark { font-family: "Songti SC", "STSong", serif; font-size: 42rpx; font-weight: 700; letter-spacing: 8rpx; }
+.edition { color: var(--muted); font-size: 19rpx; letter-spacing: 2rpx; }
+.title { display: block; margin: 44rpx 0 20rpx; font-family: "Songti SC", "STSong", serif; font-size: 44rpx; font-weight: 700; line-height: 1.5; }
+.summary { display: block; color: var(--muted); font-size: 25rpx; }
+.composer { gap: 16rpx; margin: 36rpx 0 18rpx; }
+.task-input { flex: 1; min-width: 0; height: 88rpx; padding: 0 22rpx; border: 1rpx solid #cbd5c6; border-radius: 14rpx; background: #fcfcf6; font-size: 26rpx; }
+.add { flex-shrink: 0; padding: 0 28rpx; border-radius: 14rpx; background: var(--accent); color: #fffdf3; font-size: 26rpx; line-height: 88rpx; }
+.toolbar { justify-content: flex-end; gap: 16rpx; margin-bottom: 22rpx; }
+.toolbar button { padding: 0 6rpx; background: transparent; color: var(--accent); font-size: 23rpx; line-height: 60rpx; }
+.task { gap: 18rpx; margin: 14rpx 0; padding: 24rpx 18rpx; border: 1rpx solid var(--line); border-radius: 20rpx; background: #fcfcf6; }
+.check { flex-shrink: 0; width: 64rpx; padding: 0; background: #e7efdf; border-radius: 50%; color: var(--accent); font-size: 32rpx; line-height: 64rpx; }
+.task-copy { flex: 1; min-width: 0; }
+.task-title { display: block; font-size: 28rpx; line-height: 1.5; overflow-wrap: anywhere; }
+.completed { text-decoration: line-through; color: var(--muted); }
+.task-note { display: block; margin-top: 8rpx; color: var(--muted); font-size: 20rpx; }
+.remove { padding: 0 12rpx; background: transparent; color: var(--muted); font-size: 22rpx; line-height: 64rpx; }
+.empty { display: block; padding: 70rpx 20rpx; border: 1rpx dashed #bccbb7; border-radius: 20rpx; color: var(--muted); text-align: center; font-size: 25rpx; line-height: 1.8; }
+.footnote { display: block; margin-top: 30rpx; color: var(--muted); font-size: 21rpx; line-height: 1.8; }

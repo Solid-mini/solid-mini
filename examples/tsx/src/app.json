@@ -1,0 +1,9 @@
+{
+  "pages": ["pages/index/index"],
+  "window": {
+    "navigationBarTitleText": "点滴 · 日常计数器",
+    "navigationBarBackgroundColor": "#f4f3eb",
+    "navigationBarTextStyle": "black",
+    "backgroundColor": "#f4f3eb"
+  }
+}
