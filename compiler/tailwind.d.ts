@@ -37,16 +37,14 @@ export interface SolidMiniPlugin {
   transformStyle?(code: string, ctx: SolidMiniTransformStyleContext): string | Promise<string>;
 }
 
-export type TailwindContentConfig =
-  | Array<string | { raw: string; extension?: string }>
-  | { files: Array<string | { raw: string; extension?: string }>; [key: string]: unknown };
+export type TailwindContentConfig = string[] | { files: string[] };
 
 export interface TailwindPluginOptions {
   /** Entry CSS file relative to project root (default: 'src/app.css'). */
   entry?: string;
-  /** Tailwind config file relative to project root, or `false` to skip (default: auto-detects tailwind.config.{cjs,js,mjs}). */
+  /** Legacy JS Tailwind config file relative to project root, or `false` to skip (default: auto-detects tailwind.config.{cjs,js,mjs}); injected into the entry CSS as `@config` unless the CSS already declares one. */
   config?: string | false;
-  /** Override Tailwind content globs (defaults to config's `content` resolved from root, or `['src/**\/*.{ts,tsx}']`). */
+  /** Override Tailwind v4 source globs, injected as `@source` / `@source not` directives relative to root (defaults to `['src/**\/*.{ts,tsx}']`). */
   content?: TailwindContentConfig;
   /** Convert rem units to rpx via weapp-tailwindcss (default: true). */
   rem2rpx?: boolean | Record<string, unknown>;

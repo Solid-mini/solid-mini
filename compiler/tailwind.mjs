@@ -3,8 +3,6 @@ import { createRequire } from 'node:module';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 
-let twConfigReloadSeq = 0;
-
 const DEFAULT_TAILWIND_CONFIGS = ['tailwind.config.cjs', 'tailwind.config.js', 'tailwind.config.mjs'];
 const NESTED_AT_RULES = new Set([
   'media', 'supports', 'layer', 'container', 'scope', 'document', 'starting-style',
@@ -679,47 +677,37 @@ async function fileExists(filename) {
   }
 }
 
-async function loadTailwindConfig(req, root, configOption, isExplicit) {
-  if (configOption === false || configOption === '') return { config: {}, configAbs: undefined };
+async function resolveTailwindConfigPath(root, configOption, isExplicit) {
+  if (configOption === false || configOption === '') return undefined;
 
-  let configAbs;
   if (isExplicit) {
-    configAbs = path.resolve(root, configOption);
+    const configAbs = path.resolve(root, configOption);
     if (!(await fileExists(configAbs))) {
       throw new Error(`[@solid-mini/solid-mini/tailwind] Tailwind config not found: ${configAbs}`);
     }
-  } else {
-    for (const candidate of DEFAULT_TAILWIND_CONFIGS) {
-      const abs = path.resolve(root, candidate);
-      if (await fileExists(abs)) {
-        configAbs = abs;
-        break;
-      }
-    }
-    if (!configAbs) return { config: {}, configAbs: undefined };
+    return configAbs;
   }
+  for (const candidate of DEFAULT_TAILWIND_CONFIGS) {
+    const abs = path.resolve(root, candidate);
+    if (await fileExists(abs)) return abs;
+  }
+  return undefined;
+}
 
-  const ext = path.extname(configAbs);
-  if (ext === '.mjs') {
-    const mod = await import(`${pathToFileURL(configAbs).href}?solid_mini_tw=${Date.now()}-${++twConfigReloadSeq}`);
-    return { config: unwrapDefault(mod) ?? {}, configAbs };
-  }
+async function resolvePackageMajor(root, pkgName) {
+  const pkgJsonAbs = await resolveEsmFromRoot(root, `${pkgName}/package.json`);
+  if (!pkgJsonAbs) return null;
   try {
-    const resolved = req.resolve(configAbs);
-    delete req.cache[resolved];
-    return { config: unwrapDefault(req(resolved)) ?? {}, configAbs };
-  } catch (error) {
-    if (error && (error.code === 'ERR_REQUIRE_ESM' || error.code === 'ERR_REQUIRE_ASYNC_MODULE')) {
-      const mod = await import(`${pathToFileURL(configAbs).href}?solid_mini_tw=${Date.now()}-${++twConfigReloadSeq}`);
-      return { config: unwrapDefault(mod) ?? {}, configAbs };
-    }
-    throw error;
+    const pkgJson = JSON.parse(await readFile(pkgJsonAbs, 'utf8'));
+    const major = Number.parseInt(String(pkgJson.version ?? ''), 10);
+    return Number.isFinite(major) ? major : null;
+  } catch {
+    return null;
   }
 }
 
 function resolveGlobArray(root, entries) {
   return entries.map(entry => {
-    if (typeof entry !== 'string') return entry;
     const negated = entry.startsWith('!');
     const raw = negated ? entry.slice(1) : entry;
     const resolved = path.isAbsolute(raw) ? raw : path.join(root, raw);
@@ -727,14 +715,24 @@ function resolveGlobArray(root, entries) {
   });
 }
 
-function resolveContentPatterns(root, optionContent, configContent) {
-  const effective = optionContent !== undefined ? optionContent : configContent;
-  if (effective === undefined) return [path.join(root, 'src/**/*.{ts,tsx}')];
-  if (Array.isArray(effective)) return resolveGlobArray(root, effective);
-  if (effective && typeof effective === 'object' && Array.isArray(effective.files)) {
-    return { ...effective, files: resolveGlobArray(root, effective.files) };
+function resolveContentPatterns(root, optionContent) {
+  if (optionContent === undefined) return [path.join(root, 'src/**/*.{ts,tsx}')];
+  const files = Array.isArray(optionContent) ? optionContent : optionContent?.files;
+  if (!Array.isArray(files) || !files.every(entry => typeof entry === 'string')) {
+    throw new TypeError('[@solid-mini/solid-mini/tailwind] options.content must be a string array or { files: string[] }');
   }
-  return effective;
+  return resolveGlobArray(root, files);
+}
+
+function buildTailwindDirectives(rawCss, configAbs, contentPatterns) {
+  const directives = [];
+  if (configAbs && !/@config\b/.test(rawCss)) directives.push(`@config "${configAbs}";`);
+  for (const entry of contentPatterns) {
+    const negated = entry.startsWith('!');
+    const pattern = negated ? entry.slice(1) : entry;
+    directives.push(negated ? `@source not "${pattern}";` : `@source "${pattern}";`);
+  }
+  return directives.length ? `${directives.join('\n')}\n${rawCss}` : rawCss;
 }
 
 /**
@@ -876,18 +874,25 @@ export function tailwind(options = {}) {
       const req = createRequire(path.join(root, 'package.json'));
       const depResults = await Promise.allSettled([
         loadConsumerModule(req, root, 'postcss'),
-        loadConsumerModule(req, root, 'tailwindcss'),
+        loadConsumerModule(req, root, '@tailwindcss/postcss'),
         loadConsumerModule(req, root, 'autoprefixer', { optional: true }),
         loadConsumerModule(req, root, 'weapp-tailwindcss/core'),
       ]);
       for (const res of depResults) {
         if (res.status === 'rejected') throw res.reason;
       }
-      const [postcssMod, tailwindcssMod, autoprefixerMod, weappTwMod] = depResults.map(r => r.value);
+      const [postcssMod, tailwindPostcssMod, autoprefixerMod, weappTwMod] = depResults.map(r => r.value);
 
       const postcss = unwrapDefault(postcssMod);
-      const tailwindcss = unwrapDefault(tailwindcssMod);
+      const tailwindPostcss = unwrapDefault(tailwindPostcssMod);
       const autoprefixer = autoprefixerMod ? unwrapDefault(autoprefixerMod) : null;
+      const tailwindMajor = await resolvePackageMajor(root, 'tailwindcss');
+      if (tailwindMajor === null) {
+        throw new Error(`[@solid-mini/solid-mini/tailwind] Could not resolve "tailwindcss" from "${root}". Install Tailwind CSS v4: npm i -D tailwindcss@^4 @tailwindcss/postcss`);
+      }
+      if (tailwindMajor < 4) {
+        throw new Error(`[@solid-mini/solid-mini/tailwind] Requires Tailwind CSS v4 (found v${tailwindMajor}). Upgrade tailwindcss to ^4.0.0 and install @tailwindcss/postcss.`);
+      }
       const createContext = weappTwMod?.createContext ?? weappTwMod?.default?.createContext;
       if (typeof createContext !== 'function') {
         throw new Error('[@solid-mini/solid-mini/tailwind] Failed to load createContext from "weapp-tailwindcss/core".');
@@ -904,10 +909,11 @@ export function tailwind(options = {}) {
         throw error;
       }
 
-      const { config: twConfig, configAbs } = await loadTailwindConfig(req, root, config, explicitConfig);
-      const resolvedContent = resolveContentPatterns(root, content, twConfig?.content);
+      const configAbs = await resolveTailwindConfigPath(root, config, explicitConfig);
+      const contentPatterns = resolveContentPatterns(root, content);
+      const inputCss = buildTailwindDirectives(rawCss, configAbs, contentPatterns);
 
-      const postcssPlugins = [tailwindcss({ ...twConfig, content: resolvedContent })];
+      const postcssPlugins = [tailwindPostcss()];
       if (typeof autoprefixer === 'function') postcssPlugins.push(autoprefixer());
       if (px2rpxRatio > 0) {
         postcssPlugins.push({
@@ -920,12 +926,15 @@ export function tailwind(options = {}) {
         });
       }
 
-      const postcssRes = await postcss(postcssPlugins).process(rawCss, {
+      const postcssRes = await postcss(postcssPlugins).process(inputCss, {
         from: entryAbs,
         to: path.resolve(ctx.outdir, outFile),
       });
       const classNameSet = extractClassNames(postcssRes.css);
-      const twCtx = createContext({ rem2rpx });
+      const twCtx = createContext({
+        rem2rpx,
+        tailwindcss: { version: 4, v4: { cssEntries: [entryAbs] } },
+      });
       states.set(stateKey, { twCtx, classNameSet });
 
       const wxssRes = await twCtx.transformWxss(postcssRes.css);
@@ -949,14 +958,14 @@ export function tailwind(options = {}) {
     async transformWxml(code, ctx) {
       const state = states.get(stateKeyFor(ctx));
       if (!state?.twCtx) return code;
-      const transformed = await state.twCtx.transformWxml(code);
+      const transformed = await state.twCtx.transformWxml(code, { runtimeSet: state.classNameSet });
       return typeof transformed === 'string' ? transformed : transformed.code;
     },
 
     async transformJs(code, ctx) {
       const state = states.get(stateKeyFor(ctx));
       if (!state?.twCtx || (skipRuntime && ctx?.isRuntime)) return code;
-      const transformed = await state.twCtx.transformJs(code, { classNameSet: state.classNameSet });
+      const transformed = await state.twCtx.transformJs(code, { classNameSet: state.classNameSet, runtimeSet: state.classNameSet });
       return typeof transformed === 'string' ? transformed : transformed.code;
     },
   };

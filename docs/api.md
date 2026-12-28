@@ -171,8 +171,8 @@
 源码入口：`compiler/tailwind.mjs`（类型声明：`compiler/tailwind.d.ts`）。
 
 - `tailwind(options?: TailwindPluginOptions): SolidMiniPlugin`
-  - 从业务项目 `root` 动态解析可选 `peerDependencies`（`postcss`、`tailwindcss`、`weapp-tailwindcss/core` 与可选 `autoprefixer`，兼容 CJS 与纯 ESM `"import"` 导出），生成转译后的 `app.wxss` 并在构建管线中自动转换 WXML（含共享 `chunks/t.wxml`）与业务 JS 中的类名。
-  - `options`：`entry`（默认 `'src/app.css'`）、`config`（默认自动探测 `tailwind.config.{cjs,js,mjs}`，传 `false` 跳过）、`content`（默认沿用配置文件中的 `content` 并相对 `root` 解析，缺失时回退 `['src/**/*.{ts,tsx}']`）、`rem2rpx`（默认 `true`）、`px2rpx`（默认 `false`，设 `true` 按 1:1 适配 750 设计稿，或传自定义倍率如 `2` 转换声明体中的小写 `px`）、`outFile`（默认 `'app.wxss'`）、`minify`（默认跟随构建 `minify`）、`skipRuntime`（默认 `true`）。
+  - 仅支持 Tailwind CSS v4 + `weapp-tailwindcss` v5：从业务项目 `root` 动态解析 `peerDependencies`（`postcss`、`@tailwindcss/postcss`、`tailwindcss`、`weapp-tailwindcss/core` 与可选 `autoprefixer`，兼容 CJS 与纯 ESM `"import"` 导出；检测到 `tailwindcss` v3 会抛出升级错误），生成转译后的 `app.wxss` 并在构建管线中自动转换 WXML（含共享 `chunks/t.wxml`）与业务 JS 中的类名。
+  - `options`：`entry`（默认 `'src/app.css'`，CSS-first 入口）、`config`（默认自动探测 `tailwind.config.{cjs,js,mjs}` 并注入为 `@config` 指令，入口 CSS 已声明 `@config` 时不重复注入；传 `false` 跳过）、`content`（注入为 `@source` / `@source not` 指令，相对 `root` 解析，默认 `['src/**/*.{ts,tsx}']`）、`rem2rpx`（默认 `true`）、`px2rpx`（默认 `false`，设 `true` 按 1:1 适配 750 设计稿，或传自定义倍率如 `2` 转换声明体中的小写 `px`）、`outFile`（默认 `'app.wxss'`）、`minify`（默认跟随构建 `minify`）、`skipRuntime`（默认 `true`）。
 - `transformPxToRpx(value: string, ratio?: number): string`
   - 将 CSS 声明值中的小写 `px` 数值按比例转换为 `rpx`，跳过字符串、`url(...)`、CSS 变量名及连字符标识符。
 - `extractClassNames(css: string): Set<string>`

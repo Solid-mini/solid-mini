@@ -382,14 +382,15 @@ test('watchApp rebuilds when CSS files, assets, or plugin watchFiles change', as
   }
 });
 
-test('@solid-mini/solid-mini/tailwind resolves consumer deps dynamically, skips optional autoprefixer, and gives clear errors when missing', async () => {
+test('@solid-mini/solid-mini/tailwind loads Tailwind v4 via @tailwindcss/postcss, injects @config/@source, skips optional autoprefixer, and gives clear errors when missing', async () => {
   const root = await createMinimalProject('tailwind-proj');
   await writeFile(
     path.join(root, 'src/app.css'),
-    `@tailwind utilities;\n.safe { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }\n`,
+    `@import "tailwindcss";\n.safe { padding-bottom: calc(40rpx + env(safe-area-inset-bottom)); }\n`,
   );
+  const configAbs = path.join(root, 'tailwind.config.cjs');
   await writeFile(
-    path.join(root, 'tailwind.config.cjs'),
+    configAbs,
     `module.exports = { corePlugins: { preflight: false }, theme: { extend: { colors: { brand: '#1D4ED8' } } } };\n`,
   );
 
@@ -407,6 +408,7 @@ test('@solid-mini/solid-mini/tailwind resolves consumer deps dynamically, skips 
   // Install lightweight mock consumer packages in project node_modules (WITHOUT autoprefixer!)
   const nm = path.join(root, 'node_modules');
   await mkdir(path.join(nm, 'postcss'), { recursive: true });
+  await mkdir(path.join(nm, '@tailwindcss/postcss'), { recursive: true });
   await mkdir(path.join(nm, 'tailwindcss'), { recursive: true });
   await mkdir(path.join(nm, 'weapp-tailwindcss/dist'), { recursive: true });
 
@@ -426,35 +428,63 @@ test('@solid-mini/solid-mini/tailwind resolves consumer deps dynamically, skips 
 };\n`,
   );
 
-  await writeFile(path.join(nm, 'tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', main: 'index.js' }));
+  await writeFile(path.join(nm, 'tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', version: '4.0.0', main: 'index.js' }));
+  await writeFile(path.join(nm, 'tailwindcss/index.js'), `module.exports = { compile() {}, __unstable__loadDesignSystem() {} };\n`);
+
   await writeFile(
-    path.join(nm, 'tailwindcss/index.js'),
-    `module.exports = function tailwindcss(cfg) {
-  return (css) => css.replace('@tailwind utilities;', '.bg-\\\\[\\\\#1D4ED8\\\\]\\\\/10 { background-color: #1D4ED8; } /* brand=' + (cfg.theme?.extend?.colors?.brand || '') + ' */');
+    path.join(nm, '@tailwindcss/postcss/package.json'),
+    JSON.stringify({ name: '@tailwindcss/postcss', version: '4.0.0', main: 'index.js' }),
+  );
+  await writeFile(
+    path.join(nm, '@tailwindcss/postcss/index.js'),
+    `const expectedConfig = ${JSON.stringify(configAbs)};
+const expectedSource = ${JSON.stringify(path.join(root, 'src/**/*.{ts,tsx}'))};
+module.exports = function tailwindPostcss() {
+  return (css) => {
+    if (!css.includes('@config "' + expectedConfig + '";')) throw new Error('missing @config directive');
+    if (!css.includes('@source "' + expectedSource + '";')) throw new Error('missing @source directive');
+    return css.replace('@import "tailwindcss";', '.bg-\\\\[\\\\#1D4ED8\\\\]\\\\/10 { background-color: #1D4ED8; }');
+  };
 };\n`,
   );
 
   await writeFile(
     path.join(nm, 'weapp-tailwindcss/package.json'),
-    JSON.stringify({ name: 'weapp-tailwindcss', exports: { './core': './dist/core.js' } }),
+    JSON.stringify({ name: 'weapp-tailwindcss', version: '5.0.0', exports: { './core': './dist/core.js' } }),
   );
   await writeFile(
     path.join(nm, 'weapp-tailwindcss/dist/core.js'),
-    `exports.createContext = function createContext({ rem2rpx } = {}) {
+    `exports.createContext = function createContext({ rem2rpx, tailwindcss } = {}) {
+  if (tailwindcss?.version !== 4 || !tailwindcss?.v4?.cssEntries?.length) throw new Error('missing tailwindcss v4 context options');
   return {
     async transformWxss(css) {
       return { css: css.replace('bg-\\\\[\\\\#1D4ED8\\\\]\\\\/10', 'bg-_b_h1D4ED8_B_f10') + (rem2rpx ? ' /* rpx */' : '') };
     },
-    async transformWxml(wxml) {
+    async transformWxml(wxml, opts) {
+      if (!opts?.runtimeSet?.has?.('bg-[#1D4ED8]/10')) throw new Error('missing runtimeSet option');
       return wxml.replaceAll('bg-[#1D4ED8]/10', 'bg-_b_h1D4ED8_B_f10');
     },
-    async transformJs(code, { classNameSet }) {
-      const hasClass = classNameSet && classNameSet.has('bg-[#1D4ED8]/10');
+    async transformJs(code, opts) {
+      if (!opts?.runtimeSet?.has?.('bg-[#1D4ED8]/10')) throw new Error('missing runtimeSet option');
+      const hasClass = opts?.classNameSet && opts.classNameSet.has('bg-[#1D4ED8]/10');
       return { code: hasClass ? code.replaceAll('bg-[#1D4ED8]/10', 'bg-_b_h1D4ED8_B_f10') : code };
     },
   };
 };\n`,
   );
+
+  // Tailwind v3 install -> clear actionable upgrade error
+  await writeFile(path.join(nm, 'tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', version: '3.4.17', main: 'index.js' }));
+  await assert.rejects(
+    buildApp({
+      root,
+      outdir: 'dist-v3',
+      plugins: [tailwind({ config: false })],
+      pages: { 'pages/home/index': { entry: 'src/pages/home/index.tsx' } },
+    }),
+    /\[@solid-mini\/solid-mini\/tailwind\] Requires Tailwind CSS v4 \(found v3\)/,
+  );
+  await writeFile(path.join(nm, 'tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', version: '4.0.0', main: 'index.js' }));
 
   // Add a dynamic Tailwind class in JS too
   await writeFile(
@@ -573,20 +603,19 @@ test('P1 extractClassNames decodes CSS hex escapes, arbitrary values, non-ASCII,
   }
 });
 
-test('P1 tailwind() preserves twConfig.content, auto-detects .mjs config, resolves ESM-only peer deps, and supports config: false', async () => {
+test('P1 tailwind() auto-detects .mjs config as @config, maps content option to @source/@source not, resolves ESM-only peer deps, and supports config: false', async () => {
   const root = await createMinimalProject('tailwind-esm-proj');
-  await writeFile(path.join(root, 'src/app.css'), `@tailwind utilities;\n`);
-  await writeFile(
-    path.join(root, 'tailwind.config.mjs'),
-    `export default { content: { files: ['./src/**/*.tsx', './extra/**/*.tsx'] }, theme: { extend: { colors: { ok: '#000' } } } };\n`,
-  );
+  await writeFile(path.join(root, 'src/app.css'), `@import "tailwindcss";\n`);
+  const configAbs = path.join(root, 'tailwind.config.mjs');
+  await writeFile(configAbs, `export default { theme: { extend: { colors: { ok: '#000' } } } };\n`);
 
   const nm = path.join(root, 'node_modules');
   await mkdir(path.join(nm, 'postcss'), { recursive: true });
+  await mkdir(path.join(nm, '@tailwindcss/postcss'), { recursive: true });
   await mkdir(path.join(nm, 'tailwindcss'), { recursive: true });
   await mkdir(path.join(nm, 'weapp-tailwindcss/dist'), { recursive: true });
 
-  // Make postcss an ESM-only package with ONLY "import" export condition (no "require")!
+  // Make postcss & @tailwindcss/postcss ESM-only packages with ONLY "import" export condition (no "require")!
   await writeFile(path.join(nm, 'postcss/package.json'), JSON.stringify({
     name: 'postcss',
     type: 'module',
@@ -603,15 +632,26 @@ test('P1 tailwind() preserves twConfig.content, auto-detects .mjs config, resolv
       };
     }
   `);
-  await writeFile(path.join(nm, 'tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', main: 'index.js' }));
-  await writeFile(path.join(nm, 'tailwindcss/index.js'), `
-    module.exports = function tailwindcss(cfg) {
-      const files = Array.isArray(cfg.content) ? cfg.content : (cfg.content?.files ?? []);
-      return (css) => css.replace('@tailwind utilities;', '/* files=' + files.join('|') + ' */ .p-4 { padding: 1rem; }');
-    };
+  await writeFile(path.join(nm, '@tailwindcss/postcss/package.json'), JSON.stringify({
+    name: '@tailwindcss/postcss',
+    version: '4.0.0',
+    type: 'module',
+    exports: { '.': { import: './index.mjs' } },
+  }));
+  await writeFile(path.join(nm, '@tailwindcss/postcss/index.mjs'), `
+    export default function tailwindPostcss() {
+      return (css) => {
+        const config = (css.match(/^@config "(.*)";$/m) || [])[1] || '';
+        const files = [...css.matchAll(/^@source (not )?"(.*)";$/gm)].map(m => (m[1] ? '!' : '') + m[2]);
+        return css.replace('@import "tailwindcss";', '/* config=' + config + ' files=' + files.join('|') + ' */ .p-4 { padding: 1rem; }');
+      };
+    }
   `);
+  await writeFile(path.join(nm, 'tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', version: '4.0.0', main: 'index.js' }));
+  await writeFile(path.join(nm, 'tailwindcss/index.js'), `module.exports = {};\n`);
   await writeFile(path.join(nm, 'weapp-tailwindcss/package.json'), JSON.stringify({
     name: 'weapp-tailwindcss',
+    version: '5.0.0',
     type: 'module',
     exports: { './core': { import: './dist/core.mjs' } },
   }));
@@ -625,19 +665,34 @@ test('P1 tailwind() preserves twConfig.content, auto-detects .mjs config, resolv
     }
   `);
 
-  // Auto-detects tailwind.config.mjs and preserves + resolves twConfig.content.files against root!
+  // Auto-detects tailwind.config.mjs -> @config, maps content option to @source / @source not
   const built = await buildApp({
     root,
     outdir: 'dist',
     minify: false,
-    plugins: [tailwind()],
+    plugins: [tailwind({ content: ['./src/**/*.tsx', './extra/**/*.tsx', '!./legacy/**/*.tsx'] })],
     pages: { 'pages/home/index': { entry: 'src/pages/home/index.tsx' } },
   });
   const appWxss = await readFile(path.join(built.outdir, 'app.wxss'), 'utf8');
-  assert.ok(appWxss.includes(path.join(root, 'extra/**/*.tsx')), `Expected twConfig.content.files preserved & resolved from root, got: ${appWxss}`);
-  assert.equal(built.inputs.includes(path.join(root, 'tailwind.config.mjs')), true);
+  const expectedMarker = `/* config=${configAbs} files=${path.join(root, 'src/**/*.tsx')}|${path.join(root, 'extra/**/*.tsx')}|!${path.join(root, 'legacy/**/*.tsx')} */`;
+  assert.ok(appWxss.includes(expectedMarker), `Expected @config + resolved @source directives, got: ${appWxss}`);
+  assert.equal(built.inputs.includes(configAbs), true);
+
+  // Entry CSS already declaring @config prevents duplicate injection
+  await writeFile(path.join(root, 'src/app.css'), `@import "tailwindcss";\n@config "./tailwind.config.mjs";\n`);
+  const preconfigured = await buildApp({
+    root,
+    outdir: 'dist-preconfigured',
+    minify: false,
+    plugins: [tailwind()],
+    pages: { 'pages/home/index': { entry: 'src/pages/home/index.tsx' } },
+  });
+  const preWxss = await readFile(path.join(preconfigured.outdir, 'app.wxss'), 'utf8');
+  assert.ok(preWxss.includes('/* config=./tailwind.config.mjs files='), `Expected user @config preserved, got: ${preWxss}`);
+  assert.equal(preWxss.includes(configAbs), false, 'Must not inject a second @config directive');
 
   // config: false skips config file cleanly
+  await writeFile(path.join(root, 'src/app.css'), `@import "tailwindcss";\n`);
   const noCfg = await buildApp({
     root,
     outdir: 'dist-nocfg',
@@ -645,7 +700,9 @@ test('P1 tailwind() preserves twConfig.content, auto-detects .mjs config, resolv
     plugins: [tailwind({ config: false })],
     pages: { 'pages/home/index': { entry: 'src/pages/home/index.tsx' } },
   });
-  assert.equal(noCfg.inputs.includes(path.join(root, 'tailwind.config.mjs')), false);
+  const noCfgWxss = await readFile(path.join(noCfg.outdir, 'app.wxss'), 'utf8');
+  assert.ok(noCfgWxss.includes('/* config= files='), `Expected no @config injected, got: ${noCfgWxss}`);
+  assert.equal(noCfg.inputs.includes(configAbs), false);
 
   // Missing entry CSS gives clear actionable error
   await assert.rejects(
@@ -737,11 +794,14 @@ test('tailwind() px2rpx converts lowercase px to rpx while preserving uppercase 
       };
     };
   `);
+  await mkdir(path.join(root, 'node_modules/@tailwindcss/postcss'), { recursive: true });
+  await writeFile(path.join(root, 'node_modules/@tailwindcss/postcss/package.json'), JSON.stringify({ name: '@tailwindcss/postcss', version: '4.0.0', main: 'index.cjs' }));
+  await writeFile(path.join(root, 'node_modules/@tailwindcss/postcss/index.cjs'), 'module.exports = () => (css) => css;');
   await mkdir(path.join(root, 'node_modules/tailwindcss'), { recursive: true });
-  await writeFile(path.join(root, 'node_modules/tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', main: 'index.cjs' }));
-  await writeFile(path.join(root, 'node_modules/tailwindcss/index.cjs'), 'module.exports = () => ({ postcssPlugin: "tw" });');
+  await writeFile(path.join(root, 'node_modules/tailwindcss/package.json'), JSON.stringify({ name: 'tailwindcss', version: '4.0.0', main: 'index.cjs' }));
+  await writeFile(path.join(root, 'node_modules/tailwindcss/index.cjs'), 'module.exports = {};');
   await mkdir(path.join(root, 'node_modules/weapp-tailwindcss'), { recursive: true });
-  await writeFile(path.join(root, 'node_modules/weapp-tailwindcss/package.json'), JSON.stringify({ name: 'weapp-tailwindcss', exports: { './core': './core.cjs' } }));
+  await writeFile(path.join(root, 'node_modules/weapp-tailwindcss/package.json'), JSON.stringify({ name: 'weapp-tailwindcss', version: '5.0.0', exports: { './core': './core.cjs' } }));
   await writeFile(path.join(root, 'node_modules/weapp-tailwindcss/core.cjs'), `
     exports.createContext = () => ({
       async transformWxss(css) { return { css }; },

@@ -107,7 +107,7 @@ export default function Counter() {
 - `@solid-mini/solid-mini/jsx-runtime`：TSX 类型定义（`JSX.IntrinsicElements`、`JSX.Attributes`、`NativeAttributes`），仅用于 TypeScript 类型检查。
 - `@solid-mini/solid-mini/renderer`：供编译器生成代码调用的渲染辅助函数（`mountPage`、`mountComponent`、`template` 等）。
 - `@solid-mini/solid-mini/compiler`：模块编译、单页/组件构建、多页应用构建与 watch 接口。
-- `@solid-mini/solid-mini/tailwind`：可选的 Tailwind CSS + `weapp-tailwindcss` 构建插件（按需从业务项目解析可选 peerDependencies）。
+- `@solid-mini/solid-mini/tailwind`：可选的 Tailwind CSS v4 + `weapp-tailwindcss` v5 构建插件（按需从业务项目解析可选 peerDependencies）。
 
 ## 文档索引
 

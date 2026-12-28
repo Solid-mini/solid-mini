@@ -31,7 +31,7 @@ test('runtime pins and package boundaries stay exact', () => {
   assert.deepEqual(pkg.files, ['dist', 'src', 'compiler', 'skills', 'README.md', 'docs']);
   assert.deepEqual(pkg.exports['./compiler'], { types: './compiler/index.d.ts', import: './compiler/index.mjs' });
   assert.deepEqual(pkg.exports['./tailwind'], { types: './compiler/tailwind.d.ts', import: './compiler/tailwind.mjs' });
-  for (const optionalPkg of ['tailwindcss', 'postcss', 'autoprefixer', 'weapp-tailwindcss']) {
+  for (const optionalPkg of ['@tailwindcss/postcss', 'tailwindcss', 'postcss', 'autoprefixer', 'weapp-tailwindcss']) {
     assert.equal(pkg.dependencies[optionalPkg], undefined, optionalPkg);
     assert.equal(pkg.peerDependenciesMeta?.[optionalPkg]?.optional, true, optionalPkg);
   }

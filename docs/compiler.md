@@ -216,7 +216,7 @@ export default {
 - `transformJs(code, ctx)`：对所有产物 `.js` 执行转换，通过 `ctx.isRuntime` 区分 `vendor/solid-mini.js` 与业务代码。
 - `transformStyle(code, ctx)`：对所有产物 `.wxss` 执行转换。
 
-内置可选插件 `@solid-mini/solid-mini/tailwind` 在业务项目安装 `postcss`、`tailwindcss`、`weapp-tailwindcss`（及可选 `autoprefixer`）后即可零配置接入：
+内置可选插件 `@solid-mini/solid-mini/tailwind` 需要业务项目安装 Tailwind CSS v4 与 `weapp-tailwindcss` v5（`tailwindcss@^4`、`@tailwindcss/postcss@^4`、`postcss`、`weapp-tailwindcss@^5`，及可选 `autoprefixer`）后即可零配置接入；入口 `src/app.css` 按 v4 CSS-first 编写（如 `@import "tailwindcss";`），检测到 `tailwindcss@3` 会直接报错：
 
 ```js
 import { tailwind } from '@solid-mini/solid-mini/tailwind';
@@ -228,7 +228,7 @@ export default {
 };
 ```
 
-> 提示：`tailwind()` 默认将编译后的样式输出到 `app.wxss`（可通过 `outFile` 修改）；全局自定义样式建议直接写在 `entry`（默认 `src/app.css`）中，避免与顶层 `config.style` 覆盖冲突。
+> 提示：`tailwind()` 默认将编译后的样式输出到 `app.wxss`（可通过 `outFile` 修改）；全局自定义样式建议直接写在 `entry`（默认 `src/app.css`）中，避免与顶层 `config.style` 覆盖冲突。`config` 自动探测到的 legacy JS 配置会注入为 `@config "<绝对路径>";`；`content` 选项会注入为 `@source "<绝对路径>";`（`!` 前缀转为 `@source not`），入口 CSS 中已有 `@source` 时自动探测仍生效。
 
 ## 8. 编译期保留字与报错
 
