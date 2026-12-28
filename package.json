@@ -1,6 +1,6 @@
 {
   "name": "@solid-mini/solid-mini",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Solid 2 reactive runtime for WeChat Mini Programs",
   "repository": {
     "type": "git",
